@@ -1,6 +1,8 @@
 package com.example.caracal.client;
 
 import com.example.caracal.entity.CaracalEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -82,5 +84,12 @@ public class CaracalModel extends EntityModel<CaracalEntity> {
         } else {
             body.xRot = 0.0F;
         }
+    }
+
+    @Override
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer,
+                               int packedLight, int packedOverlay,
+                               float red, float green, float blue, float alpha) {
+        body.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 }
