@@ -1,0 +1,10 @@
+{
+  "oy": {
+    "sounds": [
+      {
+        "name": "caracalmod:oy",
+        "stream": false
+      }
+    ]
+  }
+}

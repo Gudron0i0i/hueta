@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="caracalmod"
+version="1.0.0"
+displayName="Caracal"
+description='''Adds a very rare, brick-tameable caracal. Don't hit it!'''
