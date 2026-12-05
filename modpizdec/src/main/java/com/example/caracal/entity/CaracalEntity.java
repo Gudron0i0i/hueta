@@ -2,21 +2,23 @@ package com.example.caracal.entity;
 
 import com.example.caracal.registry.ModEntities;
 import com.example.caracal.registry.ModSounds;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
@@ -26,10 +28,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.Level.ExplosionInteraction;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.particles.ParticleTypes;
 
 public class CaracalEntity extends TamableAnimal {
+    public static final int FLIP_DURATION_TICKS = 72;
     private static final EntityDataAccessor<Integer> FLIP_TICKS =
         SynchedEntityData.defineId(CaracalEntity.class, EntityDataSerializers.INT);
     private boolean oyPlayed = false;
@@ -88,14 +89,21 @@ public class CaracalEntity extends TamableAnimal {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return super.hurt(source, amount);
+        }
         if (this.getFlipTicks() > 0 || this.isRemoved()) return false;
+        if (!this.level().isClientSide && amount > 0.0F && this.getHealth() - amount <= 0.0F) {
+            this.setHealth(amount + 1.0F);
+        }
         boolean damaged = super.hurt(source, amount);
         if (damaged && !this.level().isClientSide) {
-            this.entityData.set(FLIP_TICKS, 72); // 36 ticks to flip, 36 ticks for the supplied 1.8 s voice clip.
+            this.entityData.set(FLIP_TICKS, FLIP_DURATION_TICKS);
             this.oyPlayed = false;
             this.setOrderedToSit(false);
-            this.setDeltaMovement(Vec3.ZERO);
             this.navigation.stop();
+            this.setDeltaMovement(0.0D, 0.48D, 0.0D);
+            this.hasImpulse = true;
         }
         return damaged;
     }
@@ -103,17 +111,23 @@ public class CaracalEntity extends TamableAnimal {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level().isClientSide && this.getFlipTicks() > 0) {
+        int ticks = this.getFlipTicks();
+        if (!this.level().isClientSide && ticks > 0) {
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
-            this.entityData.set(FLIP_TICKS, this.getFlipTicks() - 1);
-            if (this.getFlipTicks() == 36 && !this.oyPlayed) {
+            ticks--;
+            this.entityData.set(FLIP_TICKS, ticks);
+            if (ticks % 4 == 0 && this.level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.SMOKE,
+                    this.getX(), this.getY() + 0.7D, this.getZ(),
+                    2, 0.2D, 0.2D, 0.2D, 0.01D);
+            }
+            if (ticks == 36 && !this.oyPlayed) {
                 this.playSound(ModSounds.OY.get(), 1.0F, 1.0F);
                 this.oyPlayed = true;
             }
-            if (this.getFlipTicks() == 0) {
-                // Power 150 produces an enormous blast (roughly the requested 150-block scale).
+            if (ticks == 0) {
                 this.level().explode(this, this.getX(), this.getY(), this.getZ(),
-                    75.0F, ExplosionInteraction.MOB); // vanilla blast reach is approximately power * 2
+                    300.0F, ExplosionInteraction.MOB);
                 this.discard();
             }
         }
