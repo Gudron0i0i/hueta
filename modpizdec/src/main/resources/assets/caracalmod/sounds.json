@@ -22,5 +22,13 @@
         "stream": false
       }
     ]
+  },
+  "wow": {
+    "sounds": [
+      {
+        "name": "caracalmod:wow",
+        "stream": false
+      }
+    ]
   }
 }

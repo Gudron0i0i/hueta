@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -15,7 +16,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -52,6 +52,7 @@ public class CaracalEntity extends TamableAnimal {
 
     private static final EntityDataAccessor<Integer> FLIP_TICKS =
         SynchedEntityData.defineId(CaracalEntity.class, EntityDataSerializers.INT);
+    private boolean spawnSoundPlayed = false;
     private boolean oyPlayed = false;
     private boolean landedSoundPlayed = false;
 
@@ -71,6 +72,20 @@ public class CaracalEntity extends TamableAnimal {
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(FLIP_TICKS, 0);
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag compound) {
+        super.addAdditionalSaveData(compound);
+        compound.putBoolean("SpawnSoundPlayed", this.spawnSoundPlayed);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag compound) {
+        super.readAdditionalSaveData(compound);
+        if (compound.contains("SpawnSoundPlayed")) {
+            this.spawnSoundPlayed = compound.getBoolean("SpawnSoundPlayed");
+        }
     }
 
     @Override
@@ -127,6 +142,11 @@ public class CaracalEntity extends TamableAnimal {
     @Override
     public void tick() {
         super.tick();
+        if (!this.level().isClientSide && !this.spawnSoundPlayed) {
+            this.spawnSoundPlayed = true;
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                ModSounds.WOW, SoundSource.NEUTRAL, 1.4F, 1.0F);
+        }
         int ticks = this.getFlipTicks();
         if (!this.level().isClientSide && ticks > 0) {
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
@@ -180,8 +200,6 @@ public class CaracalEntity extends TamableAnimal {
         Level level = this.level();
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
             ModSounds.IMPACT, SoundSource.HOSTILE, 6.0F, 1.0F);
-        level.playSound(null, this.getX(), this.getY(), this.getZ(),
-            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 4.0F, 0.55F);
 
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
