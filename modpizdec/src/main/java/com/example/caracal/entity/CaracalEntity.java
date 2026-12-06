@@ -12,12 +12,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -102,15 +103,10 @@ public class CaracalEntity extends TamableAnimal {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-            return super.hurt(source, amount);
-        }
-        if (this.getFlipTicks() > 0 || this.isRemoved()) return false;
-        if (!this.level().isClientSide && amount > 0.0F && this.getHealth() - amount <= 0.0F) {
-            this.setHealth(amount + 1.0F);
-        }
+        if (this.isRemoved()) return false;
+        boolean wasFlipping = this.getFlipTicks() > 0;
         boolean damaged = super.hurt(source, amount);
-        if (damaged && !this.level().isClientSide) {
+        if (damaged && !this.level().isClientSide && this.isAlive() && !wasFlipping) {
             this.entityData.set(FLIP_TICKS, FLIP_DURATION_TICKS);
             this.oyPlayed = false;
             this.landedSoundPlayed = false;
@@ -151,6 +147,25 @@ public class CaracalEntity extends TamableAnimal {
             if (ticks == 0) {
                 this.explodeOptimized(EXPLOSION_RADIUS);
                 this.discard();
+            }
+        }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+            Entity killer = source.getEntity();
+            if (killer != null && killer != this) {
+                for (int i = 0; i < 30; i++) {
+                    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(serverLevel);
+                    if (bolt != null) {
+                        double ox = (this.random.nextDouble() - 0.5D) * 1.2D;
+                        double oz = (this.random.nextDouble() - 0.5D) * 1.2D;
+                        bolt.moveTo(killer.getX() + ox, killer.getY(), killer.getZ() + oz);
+                        serverLevel.addFreshEntity(bolt);
+                    }
+                }
             }
         }
     }
