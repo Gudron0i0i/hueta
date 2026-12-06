@@ -2,18 +2,23 @@ package com.example.caracal.entity;
 
 import com.example.caracal.registry.ModEntities;
 import com.example.caracal.registry.ModSounds;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -26,14 +31,22 @@ import net.minecraft.world.entity.ai.goal.SitWhenOrderedToGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.Level.ExplosionInteraction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class CaracalEntity extends TamableAnimal {
-    public static final int FLIP_DURATION_TICKS = 72;
+    public static final int FLIP_DURATION_TICKS = 65;
+    private static final int EXPLOSION_RADIUS = 15; // 30x30 crater diameter
+
     private static final EntityDataAccessor<Integer> FLIP_TICKS =
         SynchedEntityData.defineId(CaracalEntity.class, EntityDataSerializers.INT);
     private boolean oyPlayed = false;
+    private boolean landedSoundPlayed = false;
 
     public CaracalEntity(EntityType<? extends TamableAnimal> type, Level level) {
         super(type, level);
@@ -100,9 +113,10 @@ public class CaracalEntity extends TamableAnimal {
         if (damaged && !this.level().isClientSide) {
             this.entityData.set(FLIP_TICKS, FLIP_DURATION_TICKS);
             this.oyPlayed = false;
+            this.landedSoundPlayed = false;
             this.setOrderedToSit(false);
             this.navigation.stop();
-            this.setDeltaMovement(0.0D, 0.48D, 0.0D);
+            this.setDeltaMovement(0.0D, 0.62D, 0.0D);
             this.hasImpulse = true;
         }
         return damaged;
@@ -116,19 +130,91 @@ public class CaracalEntity extends TamableAnimal {
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
             ticks--;
             this.entityData.set(FLIP_TICKS, ticks);
+            int elapsed = FLIP_DURATION_TICKS - ticks;
+
+            if (elapsed == 1 && !this.oyPlayed) {
+                this.playSound(ModSounds.OY, 0.9F, 1.0F);
+                this.oyPlayed = true;
+            }
+
+            if (!this.landedSoundPlayed && elapsed >= 14 && (this.onGround() || elapsed >= 22)) {
+                this.playSound(ModSounds.TIMESTOP, 1.5F, 1.0F);
+                this.landedSoundPlayed = true;
+            }
+
             if (ticks % 4 == 0 && this.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.SMOKE,
                     this.getX(), this.getY() + 0.7D, this.getZ(),
                     2, 0.2D, 0.2D, 0.2D, 0.01D);
             }
-            if (ticks == 36 && !this.oyPlayed) {
-                this.playSound(ModSounds.OY, 1.0F, 1.0F);
-                this.oyPlayed = true;
-            }
+
             if (ticks == 0) {
-                this.level().explode(this, this.getX(), this.getY(), this.getZ(),
-                    300.0F, ExplosionInteraction.MOB);
+                this.explodeOptimized(EXPLOSION_RADIUS);
                 this.discard();
+            }
+        }
+    }
+
+    private void explodeOptimized(int radius) {
+        Level level = this.level();
+        level.playSound(null, this.getX(), this.getY(), this.getZ(),
+            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 4.0F,
+            (1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F) * 0.7F);
+
+        if (level instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
+                this.getX(), this.getY() + 0.5D, this.getZ(), 4, 2.0D, 2.0D, 2.0D, 0.0D);
+            serverLevel.sendParticles(ParticleTypes.EXPLOSION,
+                this.getX(), this.getY() + 0.5D, this.getZ(), 24, 5.0D, 4.0D, 5.0D, 0.0D);
+        }
+
+        double blastRadius = radius + 2.0D;
+        AABB area = this.getBoundingBox().inflate(blastRadius);
+        List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, area);
+        Vec3 center = this.position();
+        for (LivingEntity target : targets) {
+            if (target == this || target.ignoreExplosion()) continue;
+            double dist = Math.sqrt(target.distanceToSqr(center));
+            if (dist > blastRadius) continue;
+            double impact = 1.0D - (dist / blastRadius);
+            float dmg = (float) ((impact * impact + impact) * 28.0D + 4.0D);
+            target.hurt(level.damageSources().explosion(this, this), dmg);
+            Vec3 push = target.position().subtract(center);
+            double len = push.length();
+            Vec3 dir = len > 1.0E-4D ? push.scale(1.0D / len) : new Vec3(0.0D, 1.0D, 0.0D);
+            target.setDeltaMovement(target.getDeltaMovement().add(dir.scale(impact * 1.8D).add(0.0D, 0.45D * impact, 0.0D)));
+            target.hasImpulse = true;
+        }
+
+        if (level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            BlockPos origin = this.blockPosition();
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            int rSq = radius * radius;
+            int innerRSq = (radius - 1) * (radius - 1);
+            int minY = Math.max(level.getMinBuildHeight(), origin.getY() - radius);
+            int maxY = Math.min(level.getMaxBuildHeight() - 1, origin.getY() + radius);
+
+            for (int dy = minY - origin.getY(); dy <= maxY - origin.getY(); dy++) {
+                int dySq = dy * dy;
+                for (int dx = -radius; dx <= radius; dx++) {
+                    int dxSq = dx * dx;
+                    if (dxSq + dySq > rSq) continue;
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        int distSq = dxSq + dySq + dz * dz;
+                        if (distSq > rSq) continue;
+                        if (distSq > innerRSq && this.random.nextInt(4) == 0) continue;
+                        pos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                        BlockState state = level.getBlockState(pos);
+                        if (state.isAir()) continue;
+                        if (state.getDestroySpeed(level, pos) < 0.0F) continue;
+                        if (state.getBlock().getExplosionResistance() >= 100.0F) continue;
+                        if (state.hasBlockEntity()) {
+                            level.removeBlockEntity(pos);
+                        }
+                        int flags = distSq >= innerRSq ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS;
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
+                    }
+                }
             }
         }
     }

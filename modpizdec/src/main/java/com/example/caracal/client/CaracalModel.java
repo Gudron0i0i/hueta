@@ -142,7 +142,7 @@ public class CaracalModel extends EntityModel<CaracalEntity> {
             float partialTick = Mth.clamp(ageInTicks - (float) entity.tickCount, 0.0F, 1.0F);
             float smoothFlip = Math.max(0.0F, flip - partialTick);
             float elapsed = (float) CaracalEntity.FLIP_DURATION_TICKS - smoothFlip;
-            float backflipDuration = 28.0F;
+            float backflipDuration = 18.0F;
 
             if (elapsed <= backflipDuration) {
                 float progress = elapsed / backflipDuration;

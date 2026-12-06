@@ -13,10 +13,6 @@ base {
 repositories {
 }
 
-loom {
-    accessWidenerPath = file("src/main/resources/caracalmod.accesswidener")
-}
-
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings loom.officialMojangMappings()
