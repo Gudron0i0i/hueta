@@ -1,14 +1,19 @@
 package com.example.caracal.entity;
 
+import com.example.caracal.CaracalMod;
 import com.example.caracal.registry.ModEntities;
 import com.example.caracal.registry.ModSounds;
 import java.util.List;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -173,14 +178,25 @@ public class CaracalEntity extends TamableAnimal {
     private void explodeOptimized(int radius) {
         Level level = this.level();
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
-            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 4.0F,
-            (1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F) * 0.7F);
+            ModSounds.IMPACT, SoundSource.HOSTILE, 4.0F, 1.0F);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(),
+            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 2.5F, 0.65F);
 
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                 this.getX(), this.getY() + 0.5D, this.getZ(), 4, 2.0D, 2.0D, 2.0D, 0.0D);
             serverLevel.sendParticles(ParticleTypes.EXPLOSION,
                 this.getX(), this.getY() + 0.5D, this.getZ(), 24, 5.0D, 4.0D, 5.0D, 0.0D);
+
+            for (ServerPlayer player : serverLevel.players()) {
+                if (player.distanceToSqr(this.getX(), this.getY(), this.getZ()) <= 140.0D * 140.0D) {
+                    FriendlyByteBuf buf = PacketByteBufs.create();
+                    buf.writeDouble(this.getX());
+                    buf.writeDouble(this.getY());
+                    buf.writeDouble(this.getZ());
+                    ServerPlayNetworking.send(player, CaracalMod.IMPACT_PACKET_ID, buf);
+                }
+            }
         }
 
         double blastRadius = radius + 2.0D;

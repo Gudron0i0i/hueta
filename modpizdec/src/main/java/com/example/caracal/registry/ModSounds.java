@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvent;
 public class ModSounds {
     private static final ResourceLocation OY_ID = new ResourceLocation(CaracalMod.MOD_ID, "oy");
     private static final ResourceLocation TIMESTOP_ID = new ResourceLocation(CaracalMod.MOD_ID, "timestop");
+    private static final ResourceLocation IMPACT_ID = new ResourceLocation(CaracalMod.MOD_ID, "impact");
 
     public static final SoundEvent OY = Registry.register(
         BuiltInRegistries.SOUND_EVENT,
@@ -20,6 +21,12 @@ public class ModSounds {
         BuiltInRegistries.SOUND_EVENT,
         TIMESTOP_ID,
         SoundEvent.createVariableRangeEvent(TIMESTOP_ID)
+    );
+
+    public static final SoundEvent IMPACT = Registry.register(
+        BuiltInRegistries.SOUND_EVENT,
+        IMPACT_ID,
+        SoundEvent.createVariableRangeEvent(IMPACT_ID)
     );
 
     public static void register() {

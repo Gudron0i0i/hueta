@@ -14,5 +14,13 @@
         "stream": false
       }
     ]
+  },
+  "impact": {
+    "sounds": [
+      {
+        "name": "caracalmod:impact",
+        "stream": false
+      }
+    ]
   }
 }
