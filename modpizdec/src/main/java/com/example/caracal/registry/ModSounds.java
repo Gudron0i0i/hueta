@@ -11,6 +11,8 @@ public class ModSounds {
     private static final ResourceLocation TIMESTOP_ID = new ResourceLocation(CaracalMod.MOD_ID, "timestop");
     private static final ResourceLocation IMPACT_ID = new ResourceLocation(CaracalMod.MOD_ID, "impact");
     private static final ResourceLocation WOW_ID = new ResourceLocation(CaracalMod.MOD_ID, "wow");
+    private static final ResourceLocation AWP_ID = new ResourceLocation(CaracalMod.MOD_ID, "awp");
+    private static final ResourceLocation BLYAT_ID = new ResourceLocation(CaracalMod.MOD_ID, "blyat");
 
     public static final SoundEvent OY = Registry.register(
         BuiltInRegistries.SOUND_EVENT,
@@ -34,6 +36,18 @@ public class ModSounds {
         BuiltInRegistries.SOUND_EVENT,
         WOW_ID,
         SoundEvent.createVariableRangeEvent(WOW_ID)
+    );
+
+    public static final SoundEvent AWP = Registry.register(
+        BuiltInRegistries.SOUND_EVENT,
+        AWP_ID,
+        SoundEvent.createVariableRangeEvent(AWP_ID)
+    );
+
+    public static final SoundEvent BLYAT = Registry.register(
+        BuiltInRegistries.SOUND_EVENT,
+        BLYAT_ID,
+        SoundEvent.createVariableRangeEvent(BLYAT_ID)
     );
 
     public static void register() {

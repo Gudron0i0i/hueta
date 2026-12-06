@@ -183,6 +183,10 @@ public class CaracalEntity extends TamableAnimal {
         if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
             Entity killer = source.getEntity();
             if (killer != null && killer != this) {
+                serverLevel.playSound(null, killer.getX(), killer.getY(), killer.getZ(),
+                    ModSounds.AWP, SoundSource.WEATHER, 3.0F, 1.0F);
+                serverLevel.playSound(null, killer.getX(), killer.getY(), killer.getZ(),
+                    ModSounds.BLYAT, SoundSource.WEATHER, 3.5F, 1.0F);
                 for (int i = 0; i < 30; i++) {
                     LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(serverLevel);
                     if (bolt != null) {
