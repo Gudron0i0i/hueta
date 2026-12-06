@@ -1,16 +1,20 @@
 package com.example.caracal.registry;
 
 import com.example.caracal.CaracalMod;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
 
 public class ModSounds {
-    public static final DeferredRegister<SoundEvent> SOUNDS =
-        DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, CaracalMod.MOD_ID);
+    private static final ResourceLocation OY_ID = new ResourceLocation(CaracalMod.MOD_ID, "oy");
 
-    public static final RegistryObject<SoundEvent> OY = SOUNDS.register("oy",
-        () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(CaracalMod.MOD_ID, "oy")));
+    public static final SoundEvent OY = Registry.register(
+        BuiltInRegistries.SOUND_EVENT,
+        OY_ID,
+        SoundEvent.createVariableRangeEvent(OY_ID)
+    );
+
+    public static void register() {
+    }
 }

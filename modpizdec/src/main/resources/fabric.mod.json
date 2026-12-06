@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "caracalmod",
+  "version": "${version}",
+  "name": "Caracal",
+  "description": "Adds a very rare, brick-tameable caracal. Don't hit it!",
+  "authors": [
+    "Gudron0i0i"
+  ],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.example.caracal.CaracalMod"
+    ],
+    "client": [
+      "com.example.caracal.client.CaracalClient"
+    ]
+  },
+  "accessWidener": "caracalmod.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

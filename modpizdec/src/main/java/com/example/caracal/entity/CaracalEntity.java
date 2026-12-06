@@ -122,7 +122,7 @@ public class CaracalEntity extends TamableAnimal {
                     2, 0.2D, 0.2D, 0.2D, 0.01D);
             }
             if (ticks == 36 && !this.oyPlayed) {
-                this.playSound(ModSounds.OY.get(), 1.0F, 1.0F);
+                this.playSound(ModSounds.OY, 1.0F, 1.0F);
                 this.oyPlayed = true;
             }
             if (ticks == 0) {
@@ -143,7 +143,7 @@ public class CaracalEntity extends TamableAnimal {
 
     @Override
     public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob otherParent) {
-        return ModEntities.CARACAL.get().create(level);
+        return ModEntities.CARACAL.create(level);
     }
 
     @Override
