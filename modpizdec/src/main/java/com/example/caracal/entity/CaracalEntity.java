@@ -42,12 +42,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class CaracalEntity extends TamableAnimal {
     public static final int FLIP_DURATION_TICKS = 65;
-    private static final int EXPLOSION_RADIUS = 15; // 30x30 crater diameter
+    private static final int EXPLOSION_RADIUS = 50; // 100x100 crater diameter
 
     private static final EntityDataAccessor<Integer> FLIP_TICKS =
         SynchedEntityData.defineId(CaracalEntity.class, EntityDataSerializers.INT);
@@ -178,18 +179,18 @@ public class CaracalEntity extends TamableAnimal {
     private void explodeOptimized(int radius) {
         Level level = this.level();
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
-            ModSounds.IMPACT, SoundSource.HOSTILE, 4.0F, 1.0F);
+            ModSounds.IMPACT, SoundSource.HOSTILE, 6.0F, 1.0F);
         level.playSound(null, this.getX(), this.getY(), this.getZ(),
-            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 2.5F, 0.65F);
+            SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 4.0F, 0.55F);
 
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
-                this.getX(), this.getY() + 0.5D, this.getZ(), 4, 2.0D, 2.0D, 2.0D, 0.0D);
+                this.getX(), this.getY() + 1.0D, this.getZ(), 10, 6.0D, 4.0D, 6.0D, 0.0D);
             serverLevel.sendParticles(ParticleTypes.EXPLOSION,
-                this.getX(), this.getY() + 0.5D, this.getZ(), 24, 5.0D, 4.0D, 5.0D, 0.0D);
+                this.getX(), this.getY() + 1.0D, this.getZ(), 48, 14.0D, 8.0D, 14.0D, 0.0D);
 
             for (ServerPlayer player : serverLevel.players()) {
-                if (player.distanceToSqr(this.getX(), this.getY(), this.getZ()) <= 140.0D * 140.0D) {
+                if (player.distanceToSqr(this.getX(), this.getY(), this.getZ()) <= 220.0D * 220.0D) {
                     FriendlyByteBuf buf = PacketByteBufs.create();
                     buf.writeDouble(this.getX());
                     buf.writeDouble(this.getY());
@@ -199,7 +200,7 @@ public class CaracalEntity extends TamableAnimal {
             }
         }
 
-        double blastRadius = radius + 2.0D;
+        double blastRadius = radius + 6.0D;
         AABB area = this.getBoundingBox().inflate(blastRadius);
         List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, area);
         Vec3 center = this.position();
@@ -208,12 +209,12 @@ public class CaracalEntity extends TamableAnimal {
             double dist = Math.sqrt(target.distanceToSqr(center));
             if (dist > blastRadius) continue;
             double impact = 1.0D - (dist / blastRadius);
-            float dmg = (float) ((impact * impact + impact) * 28.0D + 4.0D);
+            float dmg = (float) ((impact * impact + impact) * 42.0D + 6.0D);
             target.hurt(level.damageSources().explosion(this, this), dmg);
             Vec3 push = target.position().subtract(center);
             double len = push.length();
             Vec3 dir = len > 1.0E-4D ? push.scale(1.0D / len) : new Vec3(0.0D, 1.0D, 0.0D);
-            target.setDeltaMovement(target.getDeltaMovement().add(dir.scale(impact * 1.8D).add(0.0D, 0.45D * impact, 0.0D)));
+            target.setDeltaMovement(target.getDeltaMovement().add(dir.scale(impact * 2.6D).add(0.0D, 0.65D * impact, 0.0D)));
             target.hasImpulse = true;
         }
 
@@ -224,17 +225,28 @@ public class CaracalEntity extends TamableAnimal {
             int innerRSq = (radius - 1) * (radius - 1);
             int minY = Math.max(level.getMinBuildHeight(), origin.getY() - radius);
             int maxY = Math.min(level.getMaxBuildHeight() - 1, origin.getY() + radius);
+            BlockState air = Blocks.AIR.defaultBlockState();
+            int innerFlags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+            int outerFlags = Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS;
 
-            for (int dy = minY - origin.getY(); dy <= maxY - origin.getY(); dy++) {
-                int dySq = dy * dy;
-                for (int dx = -radius; dx <= radius; dx++) {
-                    int dxSq = dx * dx;
-                    if (dxSq + dySq > rSq) continue;
-                    for (int dz = -radius; dz <= radius; dz++) {
-                        int distSq = dxSq + dySq + dz * dz;
-                        if (distSq > rSq) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                int dxSq = dx * dx;
+                int worldX = origin.getX() + dx;
+                for (int dz = -radius; dz <= radius; dz++) {
+                    int hSq = dxSq + dz * dz;
+                    if (hSq > rSq) continue;
+                    int worldZ = origin.getZ() + dz;
+
+                    int maxSphereDy = (int) Math.sqrt(rSq - hSq);
+                    int colMinY = Math.max(minY, origin.getY() - maxSphereDy);
+                    int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, worldX, worldZ);
+                    int colMaxY = Math.min(Math.min(maxY, origin.getY() + maxSphereDy), surfaceY);
+
+                    for (int worldY = colMaxY; worldY >= colMinY; worldY--) {
+                        int dy = worldY - origin.getY();
+                        int distSq = hSq + dy * dy;
                         if (distSq > innerRSq && this.random.nextInt(4) == 0) continue;
-                        pos.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+                        pos.set(worldX, worldY, worldZ);
                         BlockState state = level.getBlockState(pos);
                         if (state.isAir()) continue;
                         if (state.getDestroySpeed(level, pos) < 0.0F) continue;
@@ -242,8 +254,7 @@ public class CaracalEntity extends TamableAnimal {
                         if (state.hasBlockEntity()) {
                             level.removeBlockEntity(pos);
                         }
-                        int flags = distSq >= innerRSq ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS;
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), flags);
+                        level.setBlock(pos, air, distSq >= innerRSq ? outerFlags : innerFlags);
                     }
                 }
             }
